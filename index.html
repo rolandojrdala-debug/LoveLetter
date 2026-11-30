@@ -478,15 +478,21 @@ Here's to today, tonight, and all the birthdays we'll celebrate together in the 
     <!-- ========================================== -->
     <script>
         /* ==============================================================
-           1. OUR MEMORIES (EDIT YOUR PHOTOS, DATES & CAPTIONS HERE!)
+           1. SUPER SIMPLE SETUP (JUST PUT FILES IN THE SAME FOLDER!)
            ==============================================================
-           How to add or customize your memories:
-           - imageUrl: Paste a link to your photo, or a local path like
-                       "./images/first-date.jpg"
-           - date:     The date or milestone title shown above the caption
-           - caption:  Your sweet handwritten-style note below the photo
-           - rotation: Slight Polaroid tilt angle (e.g., '-2deg', '1.5deg')
+           Put your photos and optional song in the EXACT SAME FOLDER
+           as this index.html file:
+           - Photos: cine.jpg, Collecting SB.jpg, ganda.jpg, Divisoria.jpg
+           - Song (Optional): Name your MP3 file "song.mp3" and put it in
+             the same folder. If no "song.mp3" is found, it will
+             automatically play the built-in Birthday Music Box!
            ============================================================== */
+        const DEFAULT_SONG = {
+            url: 'song.mp3',
+            title: 'Our Special Song ♥',
+            subtitle: 'Birthday Melody'
+        };
+
         const MEMORIES = [
             {
                 imageUrl: 'cine.jpg',
@@ -684,8 +690,9 @@ Here's to today, tonight, and all the birthdays we'll celebrate together in the 
                 audioCtx = new AudioContextClass();
             }
             if (audioCtx.state === 'suspended') {
-                audioCtx.resume();
+                return audioCtx.resume();
             }
+            return Promise.resolve();
         }
 
         function playMusicBoxNote(freq, durationSec) {
@@ -703,12 +710,12 @@ Here's to today, tonight, and all the birthdays we'll celebrate together in the 
             overtone.frequency.setValueAtTime(freq * 2, now);
 
             const overtoneGain = audioCtx.createGain();
-            overtoneGain.gain.setValueAtTime(0.06, now);
-            overtoneGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec * 0.8);
+            overtoneGain.gain.setValueAtTime(0.08, now);
+            overtoneGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec * 0.85);
 
             gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.linearRampToValueAtTime(0.18, now + 0.03);
-            gain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec * 1.4);
+            gain.gain.linearRampToValueAtTime(0.28, now + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec * 1.45);
 
             osc.connect(gain);
             overtone.connect(overtoneGain);
@@ -722,10 +729,11 @@ Here's to today, tonight, and all the birthdays we'll celebrate together in the 
         }
 
         function playChimeCelebration() {
-            initAudioContext();
-            const notes = [523.25, 659.25, 783.99, 1046.50];
-            notes.forEach((freq, idx) => {
-                setTimeout(() => playMusicBoxNote(freq, 0.8), idx * 110);
+            initAudioContext().then(() => {
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    setTimeout(() => playMusicBoxNote(freq, 0.8), idx * 110);
+                });
             });
         }
 
@@ -750,18 +758,37 @@ Here's to today, tonight, and all the birthdays we'll celebrate together in the 
             }
         }
 
+        function startSynthFallback() {
+            customAudioEl = null;
+            document.getElementById('track-title').textContent = 'Birthday Music Box';
+            document.getElementById('track-subtitle').textContent = 'Gentle Romantic Melody';
+            initAudioContext().then(() => {
+                if (isPlaying) {
+                    scheduleNextMelodyNote();
+                }
+            });
+        }
+
         function startMusic() {
             isPlaying = true;
             updatePlayerUI(true);
 
+            // If a default song URL was set in code and not loaded yet
+            if (!customAudioEl && DEFAULT_SONG.url) {
+                customAudioEl = new Audio(DEFAULT_SONG.url);
+                customAudioEl.loop = true;
+                document.getElementById('track-title').textContent = DEFAULT_SONG.title;
+                document.getElementById('track-subtitle').textContent = DEFAULT_SONG.subtitle;
+            }
+
             if (customAudioEl) {
-                customAudioEl.play().catch(() => {
-                    isPlaying = false;
-                    updatePlayerUI(false);
+                customAudioEl.play().catch((err) => {
+                    console.warn('Audio file could not play, falling back to music box:', err);
+                    showToast('Playing built-in music box melody ♥');
+                    startSynthFallback();
                 });
             } else {
-                initAudioContext();
-                scheduleNextMelodyNote();
+                startSynthFallback();
             }
         }
 
